@@ -6,3 +6,21 @@ Before we begin, we'll need to review the Android and iOS SDKs.
 
 . *FreshDesk Android SDK*: http://developer.freshdesk.com/mobihelp/android/integration_guide/[Integration Guide] | http://developer.freshdesk.com/mobihelp/android/api/reference/com/freshdesk/mobihelp/package-summary.html[API Docs]
 . *FreshDesk iOS SDK*: http://developer.freshdesk.com/mobihelp/ios/integration_guide/[Integration Guide] | http://developer.freshdesk.com/mobihelp/ios/api/[API Docs]
+
+In reviewing the SDKs, I'm looking to answer two questions:
+
+. What should my Codename One FreshDesk API look like?
+. What will be involved in integrating the native SDK in my app or lib?
+
+=== Designing the Codename One Public API
+
+When designing the Codename One API, I often begin by looking at the Javadocs for the native Android SDK.  If the class hierarchy doesn't look too elaborate, I may decide model my Codename One public API fairly closely on the Android API.  On the other hand, if I only need a small part of the SDK's functionality, I may choose to create my abstractions around just the functionality that I need.
+
+In the case of the FreshDesk SDK, it looks like most of the functionality is handled by one central class `Mobihelp`, with a few other POJO classes for passing data to and from the service.  This is a good candidate for a comprehensive Codename One API.
+
+Before proceeding, we also need to look at the iOS API to see if there are any features that aren't included.  While naming conventions in the iOS API are a little different than those in the Android API, it looks like they are functionally the same.
+
+Therefore, I choose to create a class hierarchy and API that closely mirrors the Android SDK.
+
+
+
