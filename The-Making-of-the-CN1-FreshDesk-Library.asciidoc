@@ -691,7 +691,210 @@ appcompat_v7.aar	mobihelp.andlib
 com			support-v4-19.1.0.jar
 ----
 
+== Step 7 : Injecting Android Manifest and Proguard Config
 
+The final step on the Android side is to inject necessary permissions and services into the project's AndroidManifest.xml file.
+
+We can find the manifest file injections required by opening the `AndroidManifest.xml` file from the MobiHelp SDK project.  Its contents are as follows:
+
+[source,xml]
+----
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.freshdesk.mobihelp"
+    android:versionCode="1"
+    android:versionName="1.0" >
+
+     <uses-sdk
+        android:minSdkVersion="10" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_LOGS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+
+    <application>
+        <activity
+            android:name="com.freshdesk.mobihelp.activity.SolutionArticleListActivity"
+            android:configChanges="orientation|screenSize"
+            android:theme="@style/Theme.Mobihelp"
+            android:windowSoftInputMode="adjustPan" >
+        </activity>
+        <activity
+            android:name="com.freshdesk.mobihelp.activity.FeedbackActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:theme="@style/Theme.Mobihelp"
+            android:windowSoftInputMode="adjustResize|stateVisible" >
+        </activity>
+        <activity
+            android:name="com.freshdesk.mobihelp.activity.InterstitialActivity"
+            android:configChanges="orientation|screenSize"
+            android:theme="@style/Theme.AppCompat">
+		</activity>
+        <activity
+            android:name="com.freshdesk.mobihelp.activity.TicketListActivity"
+            android:parentActivityName="com.freshdesk.mobihelp.activity.SolutionArticleListActivity"
+            android:theme="@style/Theme.Mobihelp" >
+
+            <!-- Parent activity meta-data to support 4.0 and lower -->
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="com.freshdesk.mobihelp.activity.SolutionArticleListActivity" />
+        </activity>
+        <activity
+            android:name="com.freshdesk.mobihelp.activity.SolutionArticleActivity"
+            android:parentActivityName="com.freshdesk.mobihelp.activity.SolutionArticleListActivity"
+            android:theme="@style/Theme.Mobihelp"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden" >
+
+            <!-- Parent activity meta-data to support 4.0 and lower -->
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="com.freshdesk.mobihelp.activity.SolutionArticleListActivity" />
+        </activity>
+        <activity
+            android:name="com.freshdesk.mobihelp.activity.ConversationActivity"
+            android:parentActivityName="com.freshdesk.mobihelp.activity.SolutionArticleListActivity"
+            android:theme="@style/Theme.Mobihelp"
+            android:windowSoftInputMode="adjustResize|stateHidden" >
+
+            <!-- Parent activity meta-data to support 4.0 and lower -->
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="com.freshdesk.mobihelp.activity.SolutionArticleListActivity" />
+        </activity>
+        <activity
+            android:name="com.freshdesk.mobihelp.activity.AttachmentHandlerActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:parentActivityName="com.freshdesk.mobihelp.activity.SolutionArticleListActivity"
+            android:theme="@style/Theme.Mobihelp" >
+
+            <!-- Parent activity meta-data to support 4.0 and lower -->
+            <meta-data
+                android:name="android.support.PARENT_ACTIVITY"
+                android:value="com.freshdesk.mobihelp.activity.SolutionArticleListActivity" />
+        </activity>
+
+        <service android:name="com.freshdesk.mobihelp.service.MobihelpService" />
+
+        <receiver android:name="com.freshdesk.mobihelp.receiver.ConnectivityReceiver" >
+            <intent-filter>
+                <action android:name="android.net.conn.CONNECTIVITY_CHANGE" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>
+
+----
+
+
+We'll need to add the `<uses-permission>` tags and all of the contents of the `<application>` tag to our manifest file.  Codename One provides the following build hints for these:
+
+. `android.xpermissions` - For your `<uses-permission>` directives.  Add a build hint with name `android.xpermissions`, and for the value, paste the actual `<uses-permission>` XML tag.
+. `android.xapplication` - For the contents of your `<application>` tag.
+
+=== Proguard Config
+
+For the release build, we'll also need to inject some proguard configuration so that important classes don't get stripped out at build time.  The FreshDesk SDK instructions state:
+
+
+> If you use Proguard, please make sure you have the following included in your project's proguard-project.txt
+> 
+> ----
+> -keep class android.support.v4.** { *; }
+> -keep class android.support.v7.** { *; }
+> ----
+
+In addition, if you look at the `proguard-project.txt` file inside the Mobihelp SDK, you'll see the rules:
+
+----
+-keep public class * extends android.app.Service
+-keep public class * extends android.content.BroadcastReceiver
+-keep public class * extends android.app.Activity
+-keep public class * extends android.preference.Preference
+-keep public class com.freshdesk.mobihelp.exception.MobihelpComponentNotFoundException
+
+-keepclassmembers class * implements android.os.Parcelable {
+  public static final android.os.Parcelable$Creator *;
+}
+----
+
+We'll want to merge this and then paste them into the build hint `android.proguardKeep` of our project.
+
+== Troubleshooting Android Stuff
+
+If, after doing all this, your project fails to build, you can enable the "Include Source" option of the build server, then download the source project, open it in Eclipse or Android Studio, and debug from there.
+
+= Part 2: Implementing the iOS Native Code
+
+Part 1 of this tutorial focused on the Android native integration.  Now we'll shift our focus to the iOS implementation.
+
+After selecting "Generate Native Interfaces" for our "MobihelpNative" class, you'll find a `native/ios` directory in your project with the following files:
+
+. https://github.com/shannah/cn1-freshdesk/blob/master/cn1-freshdesk-demo/native/ios/com_codename1_freshdesk_MobihelpNativeImpl.h[`com_codename1_freshdesk_MobihelpNativeImpl.h`]
+. https://github.com/shannah/cn1-freshdesk/blob/master/cn1-freshdesk-demo/native/ios/com_codename1_freshdesk_MobihelpNativeImpl.m[`com_codename1_freshdesk_MobihelpNativeImpl.m`]
+
+These files contain stub implementations corresponding to our `MobihelpNative` class. 
+
+We make use of the http://developer.freshdesk.com/mobihelp/ios/api/[API docs] to see how the native SDK needs to be wrapped. The method names aren't the same.  E.g. instead of a method `showFeedback()`, it has a message `-presentFeedback:`
+
+We more-or-less just follow the http://developer.freshdesk.com/mobihelp/ios/integration_guide/#getting-started[iOS integration guide] for wrapping the API.  Some key points include:
+
+. Remember to import the `Mobihelp.h` file in your header file:
++
+[source]
+----
+#import "Mobihelp.h"
+----
+. Similar to our use of `runOnUiThread()` in Android, we will wrap all of our API calls in either `dispatch_async()` or `dispatch_sync()` calls to ensure that we are interacting with the Mobihelp API on the app's main thread rather than the Codename One EDT.
+. Some methods/messages in the Mobihelp SDK require us to pass a `UIViewController` as a parameter. In Codename One, the entire application uses a single UIViewController: `CodenameOne_GLViewController`.  You can obtain a reference to this using the `[CodenameOne_GLViewController instance]` message.  We need to import its header file:
++
+----
+#import "CodenameOne_GLViewController.h"
+----
++
+As an example, let's look at the `showFeedback()` method:
++
+----
+-(void)showFeedback{
+
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[Mobihelp sharedInstance] presentFeedback:[CodenameOne_GLViewController instance]];        
+    });
+}
+----
+
+=== Using the `MobihelpNativeCallback`
+
+We described earlier how we created a static method on the `MobihelpNativeCallback` class so that native code could easily fire a callback method.  Now let's take a look at how this looks from the iOS side of the fence.  Here is the implementation of `getUnreadCountAsync()`:
+
+----
+-(void)getUnreadCountAsync:(int)param{
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [[Mobihelp sharedInstance] unreadCountWithCompletion:^(NSInteger count){
+            com_codename1_freshdesk_MobihelpNativeCallback_fireUnreadUpdatesCallback___int_int_int(CN1_THREAD_GET_STATE_PASS_ARG param, 3 /*SUCCESS*/, count);
+        }];
+    });
+}
+----
+
+In our case the iOS SDK version of this method is `+unreadCountWithCompletion:` which takes a block (which is like an anonymous function) as a parameter.
+
+The callback to our Codename One function occurs on this line:
+
+----
+com_codename1_freshdesk_MobihelpNativeCallback_fireUnreadUpdatesCallback___int_int_int(CN1_THREAD_GET_STATE_PASS_ARG param, 3 /*SUCCESS*/, count);
+----
+
+**Some things worth mentioning here:**
+
+. The method name is the result of taking the FQN (`com.codename1.freshdesk.MobihelpNativeCallback.fireUpdateUnreadUpdatesCallback(int, int, int)`) and replacing all `.` characters with underscores, suffixing two underscores after the end of the method name, then appending `_int` once for each of the `int` arguments.
+. We also need to import the header file for this class:
++
+----
+#import "com_codename1_freshdesk_MobihelpNativeCallback.h"
+----
 
 
 
