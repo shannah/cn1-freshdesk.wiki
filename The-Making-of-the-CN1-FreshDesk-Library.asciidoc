@@ -32,7 +32,9 @@ A Codename One library that wraps a native SDK, will generally consist of the fo
 4. *Native dependencies*.  Any 3rd party libraries required for the native code to work, need to be included for each platform.  On android, this may mean bundling .jar files, .aar files, or .andlib files.  On iOS, this may mean bundling .h files, .a files, and .bundle files.
 5. *Build hints*.  Some libraries will require you to add some extra build hints to your project.  E.g. On Android you may need to add permissions to the manifest, or define services in the `<Application>` section of the manifest.  On iOS, this may mean specifying additional core frameworks for inclusion, or adding build flags for compilation.
 
+The following diagram shows the dependencies in a native library:
 
+image::https://cloud.githubusercontent.com/assets/2677562/10053447/fc8a77d2-61e0-11e5-9ecf-bf381d4ac966.png[]
 
 
 
