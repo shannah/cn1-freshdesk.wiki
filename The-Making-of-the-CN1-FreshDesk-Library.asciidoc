@@ -527,3 +527,85 @@ Another example, is the `showSupport(ArrayList<String> tags)` method.  The corre
     }
 ----
 
+The only other non-trivial wrapper is the `getUnreadCountAsync()` method that we discussed before:
+
+[source,java]
+----
+   public final static void getUnreadCountAsync(UnreadUpdatesCallback callback) {
+        int callbackId = MobihelpNativeCallback.registerUnreadUpdatesCallback(callback);
+        peer.getUnreadCountAsync(callbackId);
+    }
+----
+
+== Step 5: Implementing the Native Interface
+
+Now that we have set up our public API and our native interface, it is time to work on the native side of things.  You can generate stubs for all platforms in your IDE (Netbeans in my case), by right clicking on the `MobihelpNative` class in the project explorer and selecting "Generate Native Access".
+
+image::https://cloud.githubusercontent.com/assets/2677562/10057775/c9d4b9cc-61f6-11e5-8b67-4691600188cd.png[]
+
+This will generate a separate directory for each platform inside your project's `native` directory:
+
+image::https://cloud.githubusercontent.com/assets/2677562/10057797/eef6d078-61f6-11e5-91cd-2e1836916359.png[]
+
+Inside the `android` directory, this generates a `com/codename1/freshdesk/MobihelpNativeImpl` class with stubs for each method.
+
+Our implementation will be a thin wrapper around the native Android SDK.  See the source https://github.com/shannah/cn1-freshdesk/blob/master/cn1-freshdesk-demo/native/android/com/codename1/freshdesk/MobihelpNativeImpl.java[here].
+
+*Some highlights:*
+
+1. `Context` : The native API requires us to pass a *context* object as a parameter on many methods.  This should be the context for the current activity.  It will allow the FreshDesk API to know where to return to after it has done its thing.  Codename One provides a class called `AndroidNativeUtil` that allows us to retrieve the app's Activity (which includes the Context).  We'll wrap this with a convenience method in our class as follows:
++
+[source,java]
+----
+private static Context context() {
+    return com.codename1.impl.android.AndroidNativeUtil.getActivity().getApplicationContext();
+}
+----
++
+This will enable us to easily wrap the freshdesk native API.  E.g.:
++
+[source,java]
+----
+public void clearUserData() {
+    com.freshdesk.mobihelp.Mobihelp.clearUserData(context());
+}
+----
+2. `runOnUiThread()` - Many of the calls to the FreshDesk API may have been made from the Codename One EDT.  However, Android has its own event dispatch thread that should be used for interacting with native Android UI.  Therefore, any API calls that look like they initiate some sort of native Android UI process should be wrapped inside Android's `runOnUiThread()` method which is similar to Codename One's `Display.callSerially()` method. E.g. see the `showSolutions()` method:
++
+[source,java]
+----
+    public void showSolutions() {
+        activity().runOnUiThread(new Runnable() {
+            public void run() {
+                com.freshdesk.mobihelp.Mobihelp.showSolutions(context());
+            }
+        });
+        
+    }
+----
++
+(Note here that the `activity()` method is another convenience method to retrieve the app's current `Activity` from the `AndroidNativeUtil` class).
+3. *Callbacks*.  We discussed, in detail, the mechanisms we put in place to enable our native code to perform callbacks into Codename One.  You can see the native side of this by viewing the `getUnreadCountAsync()` method implementation:
++
+[source,java]
+----
+    public void getUnreadCountAsync(final int callbackId) {
+        activity().runOnUiThread(new Runnable() {
+            public void run() {
+                com.freshdesk.mobihelp.Mobihelp.getUnreadCountAsync(context(), new com.freshdesk.mobihelp.UnreadUpdatesCallback() {
+                    public void onResult(com.freshdesk.mobihelp.MobihelpCallbackStatus status, Integer count) {
+                        MobihelpNativeCallback.fireUnreadUpdatesCallback(callbackId, status.ordinal(), count);
+                    }
+                });
+            }
+        });
+        
+    }
+----
+
+== Step 6: Bundling the Native SDKs
+
+
+
+
+
