@@ -12,7 +12,7 @@ In reviewing the SDKs, I'm looking to answer two questions:
 . What should my Codename One FreshDesk API look like?
 . What will be involved in integrating the native SDK in my app or lib?
 
-=== Designing the Codename One Public API
+== Step 2: Designing the Codename One Public API
 
 When designing the Codename One API, I often begin by looking at the Javadocs for the native Android SDK.  If the class hierarchy doesn't look too elaborate, I may decide model my Codename One public API fairly closely on the Android API.  On the other hand, if I only need a small part of the SDK's functionality, I may choose to create my abstractions around just the functionality that I need.
 
@@ -21,6 +21,19 @@ In the case of the FreshDesk SDK, it looks like most of the functionality is han
 Before proceeding, we also need to look at the iOS API to see if there are any features that aren't included.  While naming conventions in the iOS API are a little different than those in the Android API, it looks like they are functionally the same.
 
 Therefore, I choose to create a class hierarchy and API that closely mirrors the Android SDK.
+
+== Step 3: The Architecture and Internal APIs
+
+A Codename One library that wraps a native SDK, will generally consist of the following:
+
+1. *Public Java API*, consisting of pure Java classes that are intended to be used by the outside world.
+2. *Native Interface(s)*.  The Native Interface(s) act as a conduit for the public Java API to communicate to the native SDK.  Parameters in native interface methods are limited to primitive types, arrays of primitive types, and Strings, as are return values.  
+3. *Native code*.  Each platform must include an implementation of the Native Interface(s).  These implementations are written in the native language of the platform (e.g. Java for Android, and Objective-C for iOS).
+4. *Native dependencies*.  Any 3rd party libraries required for the native code to work, need to be included for each platform.  On android, this may mean bundling .jar files, .aar files, or .andlib files.  On iOS, this may mean bundling .h files, .a files, and .bundle files.
+5. *Build hints*.  Some libraries will require you to add some extra build hints to your project.  E.g. On Android you may need to add permissions to the manifest, or define services in the `<Application>` section of the manifest.  On iOS, this may mean specifying additional core frameworks for inclusion, or adding build flags for compilation.
+
+
+
 
 
 
