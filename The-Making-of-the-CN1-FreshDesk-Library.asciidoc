@@ -62,6 +62,94 @@ In a first glance at the http://developer.freshdesk.com/mobihelp/android/api/ref
 
 Hence, the method signature `public static final void setUserFullName (Context context, String name)` will simply become `public static final void setUserFullName (String name)` in our public API.
 
+==== Non-Primitive Parameters
+
+Although our public API isn't constrained by the same rules as our Native Interfaces with respect to parameter and return types, we need to be cognizant of the fact that parameters we pass to our public API will ultimately be funnelled through our native interface.  Therefore, we should pay attention to any parameters or return types that can't be passed directly to a native interface, and start forming a strategy for them.  E.g. consider the following method signature from the Android `Mobihelp` class:
+
+----
+public static final void showSolutions (Context activityContext, ArrayList<String> tags)
+----
+
+We've already decided to just omit the `Context` parameter in our API, so that's a non-issue.  But what about the `ArrayList<String>` tags parameter?  Passing this to our public API is no problem, but when we implement the public API, how will we pass this `ArrayList` to our native interface, since native interfaces don't allow us to arrays of strings as parameters?
+
+I generally use one of three strategies in such cases:
+
+. Encode the parameter as either a single String (e.g. using JSON or some other easily parseable format) or a byte[] array (in some known format that can easily be parsed in native code).
+. Store the parameter on the Codename One side and pass some ID or token that can be used on the native side to retrieve the value.
+. If the data structure can be expressed as a finite number of primitive values, then simply design the native interface method to take the individual values as parameters instead of a single object.  E.g. If there is a `User` class with properties `name` and `phoneNumber`, the native interface can just have `name` and `phoneNumber parameters rather than a single `user` parameter.
+
+In this case, because an array of strings is such a simple data structure, I decided to use a variation on strategy number 1:  Merge the array into a single string with a delimiter.
+
+In any case, we don't have to come up with the specifics right now, as we are still on the public API, but it will pay dividends later if we think this through ahead of time.
+
+==== Callbacks
+
+It is quite often the case that native code needs to call back into Codename One code when an event occurs.  This may be connected directly to an API method call (e.g. as the result of an asynchronous method invocation), or due to something initiated by the operating system or the native SDK on its own (e.g. a push notification, a location event, etc..).
+
+Native code will have access to both the Codename One API and any native APIs in your app, but on some platforms, accessing the Codename One API may be a little tricky.  E.g. on iOS you'll be calling from Objective-C back into Java which requires knowledge of Codename One's java-to-objective C conversion process.  In general, I have found that the easiest way to facilitate callbacks is to provide abstractions that involve static java methods (in Codename One space) that accept and return primitive types.
+
+In the case of our `Mobihelp` class, the following method hints at the need to have a "callback plan":
+
+----
+public static final void getUnreadCountAsync (Context context, UnreadUpdatesCallback callback)
+----
+
+The interface definition for `UnreadUpdatesCallback` is:
+
+[source,java]
+----
+public interface UnreadUpdatesCallback {
+    //This method is called once the unread updates count is available.
+    void onResult(MobihelpCallbackStatus status, Integer count);
+
+}
+----
+
+I.e. If we were to implement this method (which I plan to do), we need to have a way for the native code to call the `callback.onResult()` method of the passed parameter.
+
+So we have two issues that will need to be solved here:
+
+1. How to pass the `callback` object through the native interface.
+2. How to *call* the `callback.onResult()` method from native code at the right time.
+
+For the first issue, we'll use strategy #2 that we mentioned previously: (Store the parameter on the Codename One side and pass some ID or token that can be used on the native side to retrieve the value).
+
+For the second issue, we'll create a static method that can take the token generated to solve the first issue, and call the stored `callback` object's `onResult()` method.  We abstract both sides of this process using the https://github.com/shannah/cn1-freshdesk/blob/master/cn1-freshdesk-demo/src/com/codename1/freshdesk/MobihelpNativeCallback.java[`MobihelpNativeCallback` class].
+
+[source,java]
+----
+public class MobihelpNativeCallback {
+    private static int nextId = 0;
+    private static Map<Integer,UnreadUpdatesCallback> callbacks = new HashMap<Integer,UnreadUpdatesCallback>();
+    
+    static int registerUnreadUpdatesCallback(UnreadUpdatesCallback callback) {
+        callbacks.put(nextId, callback);
+        return nextId++;
+    }
+    
+    public static void fireUnreadUpdatesCallback(int callbackId, final int status, final int count) {
+        final UnreadUpdatesCallback cb = callbacks.get(callbackId);
+        if (cb != null) {
+            Display.getInstance().callSerially(new Runnable() {
+
+                public void run() {
+                    MobihelpCallbackStatus status2 = MobihelpCallbackStatus.values()[status];
+                    cb.onResult(status2, count);
+                }
+                
+            });
+        }
+    }
+    
+}
+----
+
+Things to notice here:
+
+1. This class uses a static `Map<Integer,UnreadUpdatesCallback>` member to keep track of all callbacks, mapping a unique integer ID to each callback.
+2. The `registerUnreadUpdatesCallback()` method takes an `UnreadUpdatesCallback` object, places it in the `callbacks` map, and returns the integer *token* that can be used to fire the callback later.  This method would be called by the public API inside the `getUnreadCountAsync()` method implementation to convert the `callback` into an integer, which can then be passed to the native API.
+3. The `fireUnreadUpdatesCallback()` method would be called later from native code.  Its first parameter is the token for the callback to call.
+4. We wrap the `onResult()` call inside a `Display.callSerially()` invocation to ensure that the callback is called on the EDT.  This is a general convention that is used throughout Codename One, and you'd be well-advised to follow it.  *Event handlers* should be run on the EDT unless there is a good reason not to - and in that case your documentation and naming conventions should make this clear to avoid accidentally stepping into multithreading hell!
 
 
 
