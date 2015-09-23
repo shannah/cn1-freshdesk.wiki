@@ -40,4 +40,8 @@ In the specific case of our FreshDesk API, the public API and classes will look 
 
 image::https://cloud.githubusercontent.com/assets/2677562/10054105/5fe88406-61e4-11e5-951e-e09bd28a93c9.png[]
 
+=== Things to Notice
 
+1. The public API consists of the main class (https://github.com/shannah/cn1-freshdesk/blob/master/cn1-freshdesk-demo/src/com/codename1/freshdesk/Mobihelp.java[`Mobihelp`]), and a few supporting classes (`FeedbackRequest`, `FeedbackType`, `MobihelpConfig`, `MobihelpCallbackStatus`), which were copied almost directly from the Android SDK.
+2. The only way for the public API to communicate with the native SDK is via the `MobihelpNative` interface.
+3. We introduced the `MobihelpNativeCallback` class to facilitate native code calling back into the public API.  This was necessary for a few methods that used asynchronous callbacks.
