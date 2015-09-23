@@ -36,6 +36,8 @@ The following diagram shows the dependencies in a native library:
 
 image::https://cloud.githubusercontent.com/assets/2677562/10053447/fc8a77d2-61e0-11e5-9ecf-bf381d4ac966.png[]
 
+In the specific case of our FreshDesk API, the public API and classes will look like:
 
+image::https://cloud.githubusercontent.com/assets/2677562/10054105/5fe88406-61e4-11e5-951e-e09bd28a93c9.png[]
 
 
