@@ -605,6 +605,92 @@ public void clearUserData() {
 
 == Step 6: Bundling the Native SDKs
 
+The last step (at least on the Android side) is to bundle the FreshDesk SDK.  For Android, there are a few different scenarios you'll run into for embedding SDKs:
+
+. *The SDK includes only Java classes* - NO XML UI files, assets, or resources that aren't included inside a simple .jar file.  In this case, you can just place the .jar file inside your project's `native/android` directory.
+. *The SDK includes some XML UI files, resources, and assets.*  In this case, the SDK is generally distributed as an Android project folder that can be imported into an Eclipse or Android studio workspace.  In general, in this case, you would need to zip the entire directory and change the extension of the resulting .zip file to ".andlib", and place this in your project's `native/android` directory.
+. *The SDK is distributed as an `.aar` file* - In this case you can just copy the `.aar` file into your `native/android` directory.
+
+=== The FreshDesk SDK
+
+The FreshDesk (aka Mobihelp) SDK is distributed as a project folder (i.e. scenario 2 from the above list).  Therefore, our procedure is to download the SDK (https://s3.amazonaws.com/assets.mobihelp.freshpo.com/sdk/mobihelp_sdk_android.zip[download link]), and rename it from `mobihelp_sdk_android.zip` to `mobihelp_sdk_android.andlib`, and copy it into our `native/android` directory.
+
+==== Dependencies
+
+Unfortunately, in this case there's a catch.  The Mobihelp SDK includes a dependency:
+
+> Mobihelp SDK depends on AppCompat-v7 (Revision 19.0+) Library. You will need to update project.properties to point to the Appcompat library.
+
+If we look inside the `project.properties` file (inside the Mobihelp SDK directory--- i.e. you'd need to extract it from the zip to view its contents), you'll see the dependency listed:
+
+----
+android.library.reference.1=../appcompat_v7
+----
+
+I.e. it is expecting to find the `appcompat_v7` library located in the same parent directory as the Mobihelp SDK project.  After a little bit of research (if you're not yet familiar with the Android AppCompat support library), we find that the `AppCompat_v7` library is part of the Android Support library, which can can installed into your local Android SDK using Android SDK Manager.  https://developer.android.com/tools/support-library/setup.html[Installation processed specified here].
+
+After installing the support library, you need to retrieve it from your Android SDK.  You can find that .aar file inside the `ANDROID_HOME/sdk/extras/android/m2repository/com/android/support/appcompat-v7/19.1.0/` directory (for version 19.1.0).  The contents of that directory on my system are:
+
+----
+appcompat-v7-19.1.0.aar		appcompat-v7-19.1.0.pom
+appcompat-v7-19.1.0.aar.md5	appcompat-v7-19.1.0.pom.md5
+appcompat-v7-19.1.0.aar.sha1	appcompat-v7-19.1.0.pom.sha1
+----
+
+There are two files of interest here:
+
+. appcompat-v7-19.1.0.aar - This is the actual library that we need to include in our project to satisfy the Mobisdk dependency.
+. appcompat-v7-19.1.0.pom - This is the Maven XML file for the library.  It will show us any dependencies that the appcompat library has.  We will also need to include these dependencies:
++
+----
+  <dependencies>
+    <dependency>
+      <groupId>com.android.support</groupId>
+      <artifactId>support-v4</artifactId>
+      <version>19.1.0</version>
+      <scope>compile</scope>
+    </dependency>
+  </dependencies>
+----
++
+i.e. We need to include the `support-v4` library version 19.1.0 in our project.  This is also part of the Android Support library.  If we back up a couple of directories to: `ANDROID_HOME/sdk/extras/android/m2repository/com/android/support`, we'll see it listed there:
++
+----
+appcompat-v7			palette-v7
+cardview-v7			recyclerview-v7
+gridlayout-v7			support-annotations
+leanback-v17			support-v13
+mediarouter-v7			support-v4
+multidex			test
+multidex-instrumentation
+----
++ And if we look inside the appropriate version directory of `support-v4` (in `ANDROID_HOME/sdk/extras/android/m2repository/com/android/support/support-v4/19.1.0`), we see:
++
+----
+support-v4-19.1.0-javadoc.jar		support-v4-19.1.0.jar
+support-v4-19.1.0-javadoc.jar.md5	support-v4-19.1.0.jar.md5
+support-v4-19.1.0-javadoc.jar.sha1	support-v4-19.1.0.jar.sha1
+support-v4-19.1.0-sources.jar		support-v4-19.1.0.pom
+support-v4-19.1.0-sources.jar.md5	support-v4-19.1.0.pom.md5
+support-v4-19.1.0-sources.jar.sha1	support-v4-19.1.0.pom.sha1
+----
++
+Looks like this library is pure Java classes, so we only need to include the `support-v4-19.1.0.jar` file into our project.  Checking the `.pom` file we see that there are no additional dependencies we need to add.
+
+So, to summarize our findings, we need to include the following files in our `native/android` directory:
+
+. appcompat-v7-19.1.0.aar
+. support-v4-19.1.0.jar
+
+And since our Mobihelp SDK lists the appcompat_v7 dependency path as "../appcompat_v7" in its project.properties file, we are going to rename `appcompat-v7-19.1.0.aar` to `appcompat_v7.aar`.
+
+When all is said and done, our `native/android` directory should contain the following:
+
+----
+appcompat_v7.aar	mobihelp.andlib
+com			support-v4-19.1.0.jar
+----
+
 
 
 
