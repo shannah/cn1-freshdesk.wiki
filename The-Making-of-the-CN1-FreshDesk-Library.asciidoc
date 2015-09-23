@@ -144,12 +144,50 @@ public class MobihelpNativeCallback {
 }
 ----
 
-Things to notice here:
+*Things to notice here:*
 
 1. This class uses a static `Map<Integer,UnreadUpdatesCallback>` member to keep track of all callbacks, mapping a unique integer ID to each callback.
 2. The `registerUnreadUpdatesCallback()` method takes an `UnreadUpdatesCallback` object, places it in the `callbacks` map, and returns the integer *token* that can be used to fire the callback later.  This method would be called by the public API inside the `getUnreadCountAsync()` method implementation to convert the `callback` into an integer, which can then be passed to the native API.
 3. The `fireUnreadUpdatesCallback()` method would be called later from native code.  Its first parameter is the token for the callback to call.
 4. We wrap the `onResult()` call inside a `Display.callSerially()` invocation to ensure that the callback is called on the EDT.  This is a general convention that is used throughout Codename One, and you'd be well-advised to follow it.  *Event handlers* should be run on the EDT unless there is a good reason not to - and in that case your documentation and naming conventions should make this clear to avoid accidentally stepping into multithreading hell!
 
+=== Initialization
+
+Most Native SDKs include some sort of initialization method where you pass your developer and application credentials to the API.    When I filled in FreshDesk's web-based form to create a new application, it generated an application ID, an app "secret", and a "domain".  The SDK requires me to pass all three of these values to its `init()` method via the `MobihelpConfig` class.
+
+Note, however, that FreshDesk (and most other service provides that have native SDKs) requires me to create different Apps for each platform.  This means that my App ID and App secret will be different on iOS than they will be on Android.
+
+Therefore our public API needs to enable us to provide multiple credentials in the same app, and our API needs to know to use the correct credentials depending on the device that the app is running on.
+
+There are many solutions to this problem, but the one I chose was to provide two different `init()` methods:
+
+[source,java]
+----
+public final static void initIOS(MobihelpConfig config)
+----
+
+and
+
+[source,java]
+----
+public final static void initAndroid(MobihelpConfig config)
+----
+
+Then I can set up the API with code like:
+
+[source,java]
+----
+MobihelpConfig config = new MobihelpConfig();
+config.setAppSecret("xxxxxxx");
+config.setAppId("freshdeskdemo-2-xxxxxx");
+config.setDomain("codenameonetest1.freshdesk.com");
+Mobihelp.initIOS(config);
+
+config = new MobihelpConfig();
+config.setAppSecret("yyyyyyyy");
+config.setAppId("freshdeskdemo-1-yyyyyyyy");
+config.setDomain("https://codenameonetest1.freshdesk.com");
+Mobihelp.initAndroid(config);
+----
 
 
